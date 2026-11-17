@@ -101,6 +101,17 @@ describe("utils module", () => {
     expect(utils.sceneLimits.minZ).toBe(Infinity);
   });
 
+  it("initializes ground truth when optional repeated fields are absent", () => {
+    expect(() => utils.initFromGroundTruth({})).not.toThrow();
+    expect(() => utils.updateFromGroundTruth({})).not.toThrow();
+    expect(utils.hostVehicleId).toBe(null);
+    expect(utils.movingObjectMap.size).toBe(0);
+  });
+
+  it("does not create a ground plane without finite scene bounds", () => {
+    expect(utils.createGroundPlane()).toBeUndefined();
+  });
+
   // Validate ground plane construction from scene extents and canvas texture creation.
   it("creates a ground plane mesh from scene limits", () => {
     Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {

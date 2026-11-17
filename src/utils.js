@@ -22,19 +22,19 @@ export let hostVehicleId = null;
 export function initFromGroundTruth(gt) {
     initMetaData(gt); // Build dynamic html tree
 
-    initLanes(gt.lane);
-    initLaneBoundaries(gt.laneBoundary);
-    initStationaryObjects(gt.stationaryObject);
-    initTrafficLights(gt.trafficLight);
-    initTrafficSigns(gt.trafficSign);
-    initMovingObjs(gt.movingObject);
+    initLanes(gt.lane ?? []);
+    initLaneBoundaries(gt.laneBoundary ?? []);
+    initStationaryObjects(gt.stationaryObject ?? []);
+    initTrafficLights(gt.trafficLight ?? []);
+    initTrafficSigns(gt.trafficSign ?? []);
+    initMovingObjs(gt.movingObject ?? []);
 }
 
 export function updateFromGroundTruth(gt) {
     
     const currentIds = new Set();
 
-    gt.movingObject.forEach(obj => {
+    (gt.movingObject ?? []).forEach(obj => {
         updateMovingObj(obj);
         currentIds.add(obj.id.value);
     });
@@ -46,7 +46,7 @@ export function updateFromGroundTruth(gt) {
         }
     }
 
-    gt.trafficLight.forEach(tl => {
+    (gt.trafficLight ?? []).forEach(tl => {
         updateTrafficLight(tl);
     });
 
@@ -72,7 +72,9 @@ export function clearUtils() {
 }
 
 function initMetaData(gt) {
-    hostVehicleId = gt.hostVehicleId.value; // TODO: add safeguard if not existing
+    if (gt.hostVehicleId != null) {
+        hostVehicleId = gt.hostVehicleId.value;
+    }
     initTree(gt);
 }
 
@@ -763,7 +765,7 @@ export function getOsiTimeInSeconds(timestamp) {
 }
 
 export function createGroundPlane() {
-    if (sceneLimits.maxX === Infinity || sceneLimits.minX === -Infinity || sceneLimits.maxY === Infinity || sceneLimits.minY === -Infinity || sceneLimits.minZ === -Infinity) return;
+    if (![sceneLimits.minX, sceneLimits.maxX, sceneLimits.minY, sceneLimits.maxY, sceneLimits.minZ].every(Number.isFinite)) return;
 
     const width = sceneLimits.maxX - sceneLimits.minX + 5;
     const height = sceneLimits.maxY - sceneLimits.minY + 5;
@@ -802,4 +804,3 @@ export function createGroundPlane() {
 
     return plane;
 }
-

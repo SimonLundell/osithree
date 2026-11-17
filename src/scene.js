@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls, CSS2DRenderer } from "three/examples/jsm/Addons.js";
 import { GUI } from "dat.gui";
 
-import { initFromGroundTruth, updateFromGroundTruth, movingObjectMap, hostVehicleId, clickableMeshes, clearUtils, createGroundPlane, getOsiTimeInSeconds } from "./utils";
+import { initFromGroundTruth, updateFromGroundTruth, movingObjectMap, hostVehicleId, clickableMeshes, clearUtils, createGroundPlane, getOsiTimeInSeconds, sceneLimits } from "./utils";
 import { updateTree, focusAndExpandObject, collapseTree, initResizableSidebar } from "./uiUtils.js";
 import { cameraModes, stylingColors } from "./constants.js";
 
@@ -337,6 +337,32 @@ export function setupScene() {
     animate();
 }
 
+function focusRoadGeometry() {
+    if (!Number.isFinite(sceneLimits.minX) || !Number.isFinite(sceneLimits.maxX)
+        || !Number.isFinite(sceneLimits.minY) || !Number.isFinite(sceneLimits.maxY)
+        || !Number.isFinite(sceneLimits.minZ)) {
+        return;
+    }
+
+    orbitTarget.set(
+        (sceneLimits.minX + sceneLimits.maxX) / 2,
+        (sceneLimits.minY + sceneLimits.maxY) / 2,
+        sceneLimits.minZ
+    );
+    orbit.target.copy(orbitTarget);
+    const radius = Math.hypot(
+        sceneLimits.maxX - sceneLimits.minX,
+        sceneLimits.maxY - sceneLimits.minY
+    ) / 2;
+    const distance = Math.max(
+        standardFollowOffset.length(),
+        radius / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.2
+    );
+    camera.position.copy(orbitTarget).add(
+        standardFollowOffset.clone().normalize().multiplyScalar(distance)
+    );
+}
+
 export function checkDataAndInit() {
     if (gtFrames && gtFrames.length > 0 && !gtInitialized) {
         const firstGt = gtFrames[0];
@@ -345,11 +371,15 @@ export function checkDataAndInit() {
         cameraVehicle = movingObjectMap.get(hostVehicleId);
         if (cameraVehicle) {
             resetFollowCamera();
+        } else {
+            focusRoadGeometry();
         }
         
         // We can get the scene limits once all data is initialized
         currentGroundPlane = createGroundPlane();
-        scene.add(currentGroundPlane);
+        if (currentGroundPlane) {
+            scene.add(currentGroundPlane);
+        }
 
         gtInitialized = true;
     }
@@ -796,4 +826,3 @@ window.addEventListener('keydown', (event) => {
             options.collapseAndDeselect();
     }
 });
-
