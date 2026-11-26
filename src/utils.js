@@ -4,6 +4,7 @@ import { laneBoundaryColor, trafficLightColor, stylingColors } from "./constants
 import { trafficSignShape, signShape } from "./trafficSigns.js";
 import { osiPoints, osiBoundaries, osiRoadMarkBoundaries, osiStationaryObjects, osiTrafficLights, osiTrafficSigns, osiMovingObjects, options } from "./scene";
 import { initTree, updateTree } from "./uiUtils.js";
+import { loadModelFromOSI } from "./modelLoader.js";
 import { FOVHelper } from "./fovhelper";
 
 export const movingObjectMap = new Map();
@@ -160,7 +161,10 @@ function initMovingObj(obj) {
         outline.visible = false;
         mesh.add(outline);
     }
-        
+
+    if (obj.modelReference) {
+        loadModelFromOSI(mesh, obj.modelReference);
+    }
 
     osiMovingObjects.add(mesh);
     osiMovingObjects.userData.meshes.push(mesh);
