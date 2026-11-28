@@ -22,8 +22,11 @@ export let hostVehicleId = null;
 export function initFromGroundTruth(gt) {
     initMetaData(gt); // Build dynamic html tree
 
-    initLanes(gt.lane ?? []);
-    initLaneBoundaries(gt.laneBoundary ?? []);
+    const lanes = gt.lane ?? [];
+    const laneBoundaries = gt.laneBoundary ?? [];
+    initLaneSurfaces(lanes, laneBoundaries);
+    initLanes(lanes);
+    initLaneBoundaries(laneBoundaries);
     initStationaryObjects(gt.stationaryObject ?? []);
     initTrafficLights(gt.trafficLight ?? []);
     initTrafficSigns(gt.trafficSign ?? []);
@@ -243,6 +246,80 @@ function initLaneBoundaries(laneBoundaries) {
             setClickable("laneBoundary", boundary, strip);
         }
     });
+}
+
+function initLaneSurfaces(lanes, laneBoundaries) {
+    const boundariesById = new Map();
+    laneBoundaries.forEach(boundary => {
+        const id = boundary.id?.value;
+        if (id !== undefined && id !== null) {
+            boundariesById.set(String(id), boundary);
+        }
+    });
+
+    lanes.forEach(lane => {
+        const classification = lane.classification;
+        const leftIds = classification.leftLaneBoundaryId ?? [];
+        const rightIds = classification.rightLaneBoundaryId ?? [];
+        if (leftIds.length === 0 || leftIds.length !== rightIds.length) return;
+
+        for (let i = 0; i < leftIds.length; i++) {
+            const leftId = leftIds[i]?.value;
+            const rightId = rightIds[i]?.value;
+            if (leftId === undefined || rightId === undefined) continue;
+
+            const leftBoundary = boundariesById.get(String(leftId));
+            const rightBoundary = boundariesById.get(String(rightId));
+            if (leftBoundary && rightBoundary) {
+                addRoadSurface(leftBoundary, rightBoundary);
+            }
+        }
+    });
+}
+
+function addRoadSurface(firstBoundary, secondBoundary) {
+    const geometry = buildRoadSurfaceGeometry(firstBoundary, secondBoundary);
+    if (!geometry) return;
+
+    const surface = new THREE.Mesh(
+        geometry,
+        new THREE.MeshStandardMaterial({
+            color: 0x333333,
+            roughness: 1,
+            side: THREE.DoubleSide
+        })
+    );
+    surface.name = "roadSurface";
+    osiBoundaries.add(surface);
+    osiBoundaries.userData.meshes.push(surface);
+}
+
+function buildRoadSurfaceGeometry(firstBoundary, secondBoundary) {
+    const firstLine = firstBoundary.boundaryLine.map(data =>
+        new THREE.Vector3(data.position.x, data.position.y, data.position.z)
+    );
+    const secondLine = secondBoundary.boundaryLine.map(data =>
+        new THREE.Vector3(data.position.x, data.position.y, data.position.z)
+    );
+    if (firstLine.length < 2 || secondLine.length < 2) return null;
+
+    const contour = firstLine.concat(secondLine.reverse());
+    const faces = THREE.ShapeUtils.triangulateShape(
+        contour.map(point => new THREE.Vector2(point.x, point.y)),
+        []
+    );
+    if (faces.length === 0) return null;
+
+    const positions = [];
+    contour.forEach(point => {
+        positions.push(point.x, point.y, point.z - 0.02);
+    });
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(faces.flat());
+    geometry.computeVertexNormals();
+    return geometry;
 }
 
 function initLanes(lanes) {
@@ -549,9 +626,9 @@ function addEdges(mesh, color = 0x000000) {
     mesh.add(line);
 }
 
-function addPoint(point, color = 0xDDDDDD, size = 0.10) {
+function addPoint(point, color = 0xAAAAAA, size = 0.10) {
     const geometry = new THREE.SphereGeometry(size);
-    const material = new THREE.MeshStandardMaterial({color: color});
+    const material = new THREE.MeshBasicMaterial({color: color});
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.copy(point);
     osiPoints.add(mesh);

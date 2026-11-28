@@ -425,6 +425,7 @@ export function resetScene() {
 
     osiPoints.clear();
     osiBoundaries.clear();
+    osiBoundaries.userData.meshes.length = 0;
     osiRoadMarkBoundaries.clear();
     osiStationaryObjects.clear();
     osiTrafficLights.clear();

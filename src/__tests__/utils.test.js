@@ -136,4 +136,64 @@ describe("utils module", () => {
     expect(plane.material.opacity).toBe(0.2);
     expect(plane.material.map).toBeTruthy();
   });
+
+  it("creates lane surfaces from referenced boundary IDs", async () => {
+    const { osiBoundaries, osiPoints } = await import("../scene.js");
+    const THREE = await import("three");
+    osiBoundaries.clear();
+    osiBoundaries.userData.meshes = [];
+    osiPoints.clear();
+
+    const makeBoundary = (id, points) => ({
+      id: { value: id },
+      classification: { type: 6, color: 0 },
+      boundaryLine: points.map(point => ({
+        position: { x: point.x, y: point.y, z: point.z },
+        width: 0
+      }))
+    });
+
+    utils.initFromGroundTruth({
+      lane: [
+        {
+          id: { value: 1 },
+          classification: {
+            centerline: [{ x: 5, y: 1, z: 0 }, { x: 5, y: 4, z: 0 }],
+            leftLaneBoundaryId: [{ value: 30 }],
+            rightLaneBoundaryId: [{ value: 20 }]
+          }
+        },
+        {
+          id: { value: 2 },
+          classification: {
+            centerline: [{ x: 5, y: 6, z: 0 }, { x: 5, y: 9, z: 0 }],
+            leftLaneBoundaryId: [{ value: 20 }],
+            rightLaneBoundaryId: [{ value: 10 }]
+          }
+        }
+      ],
+      laneBoundary: [
+        makeBoundary(10, [{ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }]),
+        makeBoundary(20, [{ x: 0, y: 5, z: 0.5 }, { x: 10, y: 5, z: 1 }]),
+        makeBoundary(30, [{ x: 0, y: 10, z: 1 }, { x: 10, y: 10, z: 2 }]),
+        makeBoundary(40, [{ x: 0, y: 20, z: 0 }, { x: 10, y: 20, z: 0 }])
+      ]
+    });
+
+    const surfaces = osiBoundaries.children.filter(mesh => mesh.name === "roadSurface");
+    expect(surfaces).toHaveLength(2);
+    const surfaceRanges = surfaces.map(surface => {
+      const ys = Array.from(surface.geometry.attributes.position.array)
+        .filter((_, index) => index % 3 === 1);
+      return [Math.min(...ys), Math.max(...ys)];
+    }).sort((a, b) => a[0] - b[0]);
+    expect(surfaceRanges).toEqual([[0, 5], [5, 10]]);
+    surfaces.forEach(surface => {
+      expect(surface.geometry.index.count).toBe(6);
+      expect(surface.material).toBeInstanceOf(THREE.MeshStandardMaterial);
+      expect(Array.from(surface.geometry.attributes.position.array)
+        .filter((_, index) => index % 3 === 2)
+        .some(z => z > 0.5)).toBe(true);
+    });
+  });
 });
